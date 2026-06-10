@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Match</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;overflow:hidden;}
+  #app{width:min(100vw,calc(100vh*9/16));height:min(100vh,calc(100vw*16/9));position:relative;overflow:hidden;background:#000;}
+  .screen{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 0.45s ease;}
+  .screen.active{opacity:1;pointer-events:all;}
+
+  .status-bar{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;z-index:200;pointer-events:none;}
+  .sb-time{font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.6);}
+
+  #overlay{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:500;transition:opacity 0.4s ease;}
+  #overlay.show{opacity:1;pointer-events:all;}
+
+  /* S1 */
+  #s1 video.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .s1-grad{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,0.3),transparent 40%);z-index:1;}
+  .call-banners{position:absolute;top:42px;left:0;right:0;z-index:10;display:flex;flex-direction:column;gap:10px;padding:0 14px;}
+
+  .call-banner{
+    background:rgba(30,30,32,0.9);backdrop-filter:blur(24px);
+    border-radius:18px;padding:11px 14px;
+    display:flex;align-items:center;gap:12px;
+    transform:translateY(-120px);opacity:0;
+    transition:transform 0.55s cubic-bezier(0.34,1.2,0.64,1),opacity 0.4s ease;
+    box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  }
+  .call-banner.show{transform:translateY(0);opacity:1;}
+  .call-banner.hide{transform:translateY(-120px);opacity:0;transition:transform 0.4s ease,opacity 0.3s ease;}
+
+  .cb-avatar{width:44px;height:44px;border-radius:50%;overflow:hidden;flex-shrink:0;border:2px solid rgba(255,255,255,0.15);}
+  .cb-avatar img{width:100%;height:100%;object-fit:cover;object-position:top;}
+  .cb-info{flex:1;min-width:0;}
+  .cb-app{font-size:10px;color:rgba(255,255,255,0.45);font-weight:500;margin-bottom:1px;}
+  .cb-name{font-size:16px;font-weight:700;color:#fff;}
+  .cb-btns{display:flex;gap:10px;flex-shrink:0;}
+  .cb-btn{width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform 0.15s;}
+  .cb-btn:active{transform:scale(0.88);}
+  .cb-btn.decline{background:#ff3b30;}
+  .cb-btn.accept{background:#34c759;}
+  .cb-btn svg{width:18px;height:18px;}
+
+  /* S2 */
+  #s2{background:#000;}
+  #vcGirl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="status-bar">
+    <span class="sb-time" id="sbTime">9:41</span>
+  </div>
+  <div id="overlay"></div>
+
+  <!-- S1 -->
+  <div class="screen active" id="s1">
+    <video class="bg" autoplay loop muted playsinline
+      src="https://res.cloudinary.com/dlwxxjey3/video/upload/v1781085442/7610699466982559007_1781084876558_dtovbo.mp4">
+    </video>
+    <div class="s1-grad"></div>
+    <div class="call-banners" id="callBanners"></div>
+  </div>
+
+  <!-- S2 -->
+  <div class="screen" id="s2">
+    <video id="vcGirl" autoplay loop muted playsinline></video>
+  </div>
+</div>
+
+<script>
+var CALLERS = [
+  { name:"Elsie",     img:"https://res.cloudinary.com/dlwxxjey3/image/upload/v1781085441/elsie_hannaway___love_theoretically_jnrxcv.jpg" },
+  { name:"Elizabeth", img:"https://res.cloudinary.com/dlwxxjey3/image/upload/v1781085441/Elizabeth_s_Closet_r2r2jr.jpg" },
+  { name:"Mia",       img:"https://res.cloudinary.com/dlwxxjey3/image/upload/v1781085442/download_93_wr0rzu.jpg" },
+  { name:"Ava",       img:"https://res.cloudinary.com/dlwxxjey3/image/upload/v1781085442/download_92_kujvzt.jpg" },
+  { name:"Sofia",     img:"https://res.cloudinary.com/dlwxxjey3/image/upload/v1781085442/download_91_w92irw.jpg" }
+];
+
+var VIDEO_CALL = "https://res.cloudinary.com/dlwxxjey3/video/upload/v1781085468/6426d988-1e3e-4397-b4b8-6ddfe348714b_yiccw1.mp4";
+
+function updateClock(){
+  var d = new Date();
+  document.getElementById('sbTime').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+}
+
+function transition(fn){
+  var ov = document.getElementById('overlay');
+  ov.classList.add('show');
+  setTimeout(function(){ fn(); ov.classList.remove('show'); }, 380);
+}
+
+function declineCall(banner){
+  banner.classList.remove('show');
+  banner.classList.add('hide');
+  setTimeout(function(){ banner.remove(); }, 500);
+}
+
+function acceptCall(){
+  var v = document.getElementById('vcGirl');
+  v.src = VIDEO_CALL;
+  v.load();
+  v.play();
+  transition(function(){ showScreen('s2'); });
+}
+
+function buildBanners(){
+  var container = document.getElementById('callBanners');
+  container.innerHTML = '';
+
+  CALLERS.forEach(function(caller, i){
+    var banner = document.createElement('div');
+    banner.className = 'call-banner';
+
+    var avatar = document.createElement('div');
+    avatar.className = 'cb-avatar';
+    var img = document.createElement('img');
+    img.src = caller.img;
+    avatar.appendChild(img);
+
+    var info = document.createElement('div');
+    info.className = 'cb-info';
+    info.innerHTML = '<div class="cb-app">Match · Incoming Call</div><div class="cb-name">' + caller.name + '</div>';
+
+    var btns = document.createElement('div');
+    btns.className = 'cb-btns';
+
+    var decBtn = document.createElement('button');
+    decBtn.className = 'cb-btn decline';
+    decBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="white"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/><line x1="3" y1="3" x2="21" y2="21" stroke="white" stroke-width="2.2"/></svg>';
+    decBtn.addEventListener('click', function(){ declineCall(banner); });
+
+    var accBtn = document.createElement('button');
+    accBtn.className = 'cb-btn accept';
+    accBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="white"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>';
+    accBtn.addEventListener('click', acceptCall);
+
+    btns.appendChild(decBtn);
+    btns.appendChild(accBtn);
+    banner.appendChild(avatar);
+    banner.appendChild(info);
+    banner.appendChild(btns);
+    container.appendChild(banner);
+
+    setTimeout(function(){ banner.classList.add('show'); }, 300 + i * 700);
+  });
+}
+
+buildBanners();
+</script>
+</body>
+</html>
